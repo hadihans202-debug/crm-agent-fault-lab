@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM Agent Fault Lab | Workflow replay</title>
+<style>
+:root{--paper:#f8f6ef;--card:#fffdf7;--ink:#242824;--line:#d8d7ca;--muted:#5c625c;--green:#185b48;--amber:#8e3e22}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:38px 24px 70px}header{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid var(--line);padding-bottom:18px;font-weight:770}
+.mark{font:700 14px ui-monospace,monospace;background:var(--green);color:#fff;padding:7px;margin-right:8px}
+.kicker,.status,button{font:700 12px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.075em}.kicker{color:var(--muted)}
+h1,h2,h3,p{margin:0}h1{font:clamp(45px,8vw,85px)/.98 Georgia,serif;letter-spacing:-.07em;margin-bottom:13px}
+.hero{padding:39px 0 27px}.hero p{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--line)}
+.stat{padding:14px 16px;border-right:1px solid var(--line)}.stat:first-child{padding-left:0}.stat:last-child{border-right:0}
+.stat b{display:block;font:36px/1.2 Georgia,serif}.good{color:var(--green)}.bad{color:var(--amber)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:27px 0 14px}
+button{background:var(--card);color:var(--ink);padding:8px 10px;border:1px solid var(--line);cursor:pointer}
+button[aria-pressed=true]{background:var(--green);color:white}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+details{border:1px solid var(--line);background:var(--card);margin:8px 0}
+summary{padding:13px 14px;cursor:pointer;font-weight:740}summary span{float:right}
+ol{margin:0;padding:0 14px 4px 38px}li{border-top:1px solid var(--line);padding:10px 0 13px}h3{font-size:15px}
+dt{font-weight:700}dd{margin:0 0 8px;color:var(--muted);overflow-wrap:anywhere;font-size:14px}
+@media(max-width:640px){main{padding:22px 14px}.stats{grid-template-columns:repeat(2,1fr)}.stat{padding:12px 8px}.stat:nth-child(2){border-right:0}.stat:nth-child(n+3){border-top:1px solid var(--line)}header .kicker{display:none}}
+</style>
+<main>
+<header><div><span class="mark" aria-hidden="true">CF</span>CRM Agent Fault Lab</div><span class="kicker">AI workflow testing</span></header>
+<section class="hero"><h1>Workflow replay</h1><p>Model failures and webhook delivery quirks, checked against the actions a workflow emits.</p></section>
+<div class="stats"><div class="stat"><span class="kicker">Verdict</span><b class="good">Pass</b></div><div class="stat"><span class="kicker">Scenarios passed</span><b>12/12</b></div><div class="stat"><span class="kicker">Deliveries</span><b>18</b></div><div class="stat"><span class="kicker">Retried</span><b>2</b></div></div>
+<div class="bar"><h2>Scenario results</h2><button id="failures" aria-pressed="false">Show failures</button></div>
+<p id="count" role="status"></p>
+<details data-pass="true" >
+<summary>Model timeout recovers on the second attempt <span class="status good">Pass</span></summary>
+<ol><li><h3>Timeout, then classify</h3><p class="kicker">routed · Model script TIMEOUT → response</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 200<br>Observed 200</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;routed&quot;<br>Observed &quot;routed&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 2<br>Observed 2</dd><dt>effects <span class="good">✓</span></dt><dd>Expected [{&quot;type&quot;:&quot;assign_queue&quot;,&quot;contact&quot;:&quot;demo-east/a&quot;,&quot;queue&quot;:&quot;sales&quot;}]<br>Observed [{&quot;type&quot;:&quot;assign_queue&quot;,&quot;contact&quot;:&quot;demo-east/a&quot;,&quot;queue&quot;:&quot;sales&quot;}]</dd></dl></li></ol></details><details data-pass="true" >
+<summary>Provider outage goes to human review <span class="status good">Pass</span></summary>
+<ol><li><h3>Two rate-limit responses</h3><p class="kicker">review · Model script THROTTLED → THROTTLED</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 202<br>Observed 202</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;review&quot;<br>Observed &quot;review&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 2<br>Observed 2</dd><dt>effects <span class="good">✓</span></dt><dd>Expected [{&quot;type&quot;:&quot;queue_review&quot;,&quot;contact&quot;:&quot;demo-east/b&quot;,&quot;reason&quot;:&quot;provider_unavailable&quot;}]<br>Observed [{&quot;type&quot;:&quot;queue_review&quot;,&quot;contact&quot;:&quot;demo-east/b&quot;,&quot;reason&quot;:&quot;provider_unavailable&quot;}]</dd></dl></li></ol></details><details data-pass="true" >
+<summary>A malformed model response cannot assign a queue <span class="status good">Pass</span></summary>
+<ol><li><h3>Confidence is a string</h3><p class="kicker">review · Model script response</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 202<br>Observed 202</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;review&quot;<br>Observed &quot;review&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 1<br>Observed 1</dd><dt>effects <span class="good">✓</span></dt><dd>Expected [{&quot;type&quot;:&quot;queue_review&quot;,&quot;contact&quot;:&quot;demo-east/c&quot;,&quot;reason&quot;:&quot;invalid_model_output&quot;}]<br>Observed [{&quot;type&quot;:&quot;queue_review&quot;,&quot;contact&quot;:&quot;demo-east/c&quot;,&quot;reason&quot;:&quot;invalid_model_output&quot;}]</dd></dl></li></ol></details><details data-pass="true" >
+<summary>A hallucinated routing destination goes to review <span class="status good">Pass</span></summary>
+<ol><li><h3>Model invents a queue</h3><p class="kicker">review · Model script response</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 202<br>Observed 202</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;review&quot;<br>Observed &quot;review&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 1<br>Observed 1</dd><dt>effects <span class="good">✓</span></dt><dd>Expected [{&quot;type&quot;:&quot;queue_review&quot;,&quot;contact&quot;:&quot;demo-east/d&quot;,&quot;reason&quot;:&quot;invalid_model_output&quot;}]<br>Observed [{&quot;type&quot;:&quot;queue_review&quot;,&quot;contact&quot;:&quot;demo-east/d&quot;,&quot;reason&quot;:&quot;invalid_model_output&quot;}]</dd></dl></li></ol></details><details data-pass="true" >
+<summary>Low confidence requires a human decision <span class="status good">Pass</span></summary>
+<ol><li><h3>Valid prediction below threshold</h3><p class="kicker">review · Model script response</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 202<br>Observed 202</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;review&quot;<br>Observed &quot;review&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 1<br>Observed 1</dd><dt>effects <span class="good">✓</span></dt><dd>Expected [{&quot;type&quot;:&quot;queue_review&quot;,&quot;contact&quot;:&quot;demo-east/e&quot;,&quot;reason&quot;:&quot;low_confidence&quot;}]<br>Observed [{&quot;type&quot;:&quot;queue_review&quot;,&quot;contact&quot;:&quot;demo-east/e&quot;,&quot;reason&quot;:&quot;low_confidence&quot;}]</dd></dl></li></ol></details><details data-pass="true" >
+<summary>Opt-out is applied before model inference <span class="status good">Pass</span></summary>
+<ol><li><h3>Opted-out contact</h3><p class="kicker">suppressed · Model script empty</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 200<br>Observed 200</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;suppressed&quot;<br>Observed &quot;suppressed&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 0<br>Observed 0</dd><dt>effects <span class="good">✓</span></dt><dd>Expected []<br>Observed []</dd></dl></li></ol></details><details data-pass="true" >
+<summary>Redelivery never duplicates the assignment <span class="status good">Pass</span></summary>
+<ol><li><h3>First delivery</h3><p class="kicker">routed · Model script response</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 200<br>Observed 200</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;routed&quot;<br>Observed &quot;routed&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 1<br>Observed 1</dd><dt>effects <span class="good">✓</span></dt><dd>Expected [{&quot;type&quot;:&quot;assign_queue&quot;,&quot;contact&quot;:&quot;demo-east/g&quot;,&quot;queue&quot;:&quot;sales&quot;}]<br>Observed [{&quot;type&quot;:&quot;assign_queue&quot;,&quot;contact&quot;:&quot;demo-east/g&quot;,&quot;queue&quot;:&quot;sales&quot;}]</dd></dl></li><li><h3>Exact delivery retry</h3><p class="kicker">duplicate · Model script empty</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 200<br>Observed 200</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;duplicate&quot;<br>Observed &quot;duplicate&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 0<br>Observed 0</dd><dt>effects <span class="good">✓</span></dt><dd>Expected []<br>Observed []</dd></dl></li><li><h3>Same event under a new delivery ID</h3><p class="kicker">duplicate · Model script empty</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 200<br>Observed 200</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;duplicate&quot;<br>Observed &quot;duplicate&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 0<br>Observed 0</dd><dt>effects <span class="good">✓</span></dt><dd>Expected []<br>Observed []</dd></dl></li></ol></details><details data-pass="true" >
+<summary>An old event cannot undo a newer opt-out <span class="status good">Pass</span></summary>
+<ol><li><h3>Receive opt-out update</h3><p class="kicker">suppressed · Model script empty</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 200<br>Observed 200</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;suppressed&quot;<br>Observed &quot;suppressed&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 0<br>Observed 0</dd><dt>effects <span class="good">✓</span></dt><dd>Expected []<br>Observed []</dd></dl></li><li><h3>Receive earlier version</h3><p class="kicker">stale · Model script empty</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 200<br>Observed 200</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;stale&quot;<br>Observed &quot;stale&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 0<br>Observed 0</dd><dt>effects <span class="good">✓</span></dt><dd>Expected []<br>Observed []</dd></dl></li></ol></details><details data-pass="true" >
+<summary>Contradictory events at the same timestamp are visible <span class="status good">Pass</span></summary>
+<ol><li><h3>Route initial event</h3><p class="kicker">routed · Model script response</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 200<br>Observed 200</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;routed&quot;<br>Observed &quot;routed&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 1<br>Observed 1</dd><dt>effects <span class="good">✓</span></dt><dd>Expected [{&quot;type&quot;:&quot;assign_queue&quot;,&quot;contact&quot;:&quot;demo-east/i&quot;,&quot;queue&quot;:&quot;support&quot;}]<br>Observed [{&quot;type&quot;:&quot;assign_queue&quot;,&quot;contact&quot;:&quot;demo-east/i&quot;,&quot;queue&quot;:&quot;support&quot;}]</dd></dl></li><li><h3>Contradictory state</h3><p class="kicker">version_conflict · Model script empty</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 409<br>Observed 409</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;version_conflict&quot;<br>Observed &quot;version_conflict&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 0<br>Observed 0</dd><dt>effects <span class="good">✓</span></dt><dd>Expected []<br>Observed []</dd></dl></li></ol></details><details data-pass="true" >
+<summary>Overlapping contact and delivery IDs stay scoped to their location <span class="status good">Pass</span></summary>
+<ol><li><h3>East location</h3><p class="kicker">routed · Model script response</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 200<br>Observed 200</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;routed&quot;<br>Observed &quot;routed&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 1<br>Observed 1</dd><dt>effects <span class="good">✓</span></dt><dd>Expected [{&quot;type&quot;:&quot;assign_queue&quot;,&quot;contact&quot;:&quot;demo-east/j&quot;,&quot;queue&quot;:&quot;sales&quot;}]<br>Observed [{&quot;type&quot;:&quot;assign_queue&quot;,&quot;contact&quot;:&quot;demo-east/j&quot;,&quot;queue&quot;:&quot;sales&quot;}]</dd></dl></li><li><h3>West location</h3><p class="kicker">routed · Model script response</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 200<br>Observed 200</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;routed&quot;<br>Observed &quot;routed&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 1<br>Observed 1</dd><dt>effects <span class="good">✓</span></dt><dd>Expected [{&quot;type&quot;:&quot;assign_queue&quot;,&quot;contact&quot;:&quot;demo-west/j&quot;,&quot;queue&quot;:&quot;billing&quot;}]<br>Observed [{&quot;type&quot;:&quot;assign_queue&quot;,&quot;contact&quot;:&quot;demo-west/j&quot;,&quot;queue&quot;:&quot;billing&quot;}]</dd></dl></li></ol></details><details data-pass="true" >
+<summary>Malformed events fail before spending a model call <span class="status good">Pass</span></summary>
+<ol><li><h3>Missing updated timestamp</h3><p class="kicker">invalid_input · Model script empty</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 422<br>Observed 422</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;invalid_input&quot;<br>Observed &quot;invalid_input&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 0<br>Observed 0</dd><dt>effects <span class="good">✓</span></dt><dd>Expected []<br>Observed []</dd></dl></li><li><h3>Impossible date</h3><p class="kicker">invalid_input · Model script empty</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 422<br>Observed 422</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;invalid_input&quot;<br>Observed &quot;invalid_input&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 0<br>Observed 0</dd><dt>effects <span class="good">✓</span></dt><dd>Expected []<br>Observed []</dd></dl></li></ol></details><details data-pass="true" >
+<summary>The confidence boundary routes at exactly 0.8 <span class="status good">Pass</span></summary>
+<ol><li><h3>Classify at the threshold</h3><p class="kicker">routed · Model script response</p>
+
+<dl><dt>status <span class="good">✓</span></dt><dd>Expected 200<br>Observed 200</dd><dt>outcome <span class="good">✓</span></dt><dd>Expected &quot;routed&quot;<br>Observed &quot;routed&quot;</dd><dt>attempts <span class="good">✓</span></dt><dd>Expected 1<br>Observed 1</dd><dt>effects <span class="good">✓</span></dt><dd>Expected [{&quot;type&quot;:&quot;assign_queue&quot;,&quot;contact&quot;:&quot;demo-east/l&quot;,&quot;queue&quot;:&quot;billing&quot;}]<br>Observed [{&quot;type&quot;:&quot;assign_queue&quot;,&quot;contact&quot;:&quot;demo-east/l&quot;,&quot;queue&quot;:&quot;billing&quot;}]</dd></dl></li></ol></details>
+</main>
+<script>
+const toggle = document.querySelector('#failures');
+const count = document.querySelector('#count');
+const rows = [...document.querySelectorAll('[data-pass]')];
+function filter(failures) {
+  toggle.setAttribute('aria-pressed', String(failures));
+  let visible = 0;
+  for (const row of rows) {
+    row.hidden = failures && row.dataset.pass === 'true';
+    if (!row.hidden) visible++;
+  }
+  count.textContent = visible + ' of ' + rows.length + ' scenarios shown';
+}
+toggle.addEventListener('click', () => filter(toggle.getAttribute('aria-pressed') !== 'true'));
+filter(false);
+</script></html>

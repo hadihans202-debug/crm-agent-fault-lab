@@ -1,0 +1,69 @@
+{
+  "scenarios": [
+    {
+      "id": "redelivery",
+      "title": "Redelivery never duplicates the assignment",
+      "steps": [
+        {
+          "label": "First delivery",
+          "request": {
+            "deliveryId": "evt-g",
+            "body": {
+              "type": "ContactCreate",
+              "id": "g",
+              "locationId": "demo-east",
+              "dateUpdated": "2026-12-01T12:00:01.000Z",
+              "dnd": false,
+              "source": "Demo intake"
+            },
+            "model": [
+              {
+                "output": {
+                  "route": "sales",
+                  "confidence": 0.94
+                }
+              }
+            ]
+          },
+          "expected": {
+            "status": 200,
+            "body": {
+              "outcome": "routed",
+              "effects": [
+                {
+                  "type": "assign_queue",
+                  "contact": "demo-east/g",
+                  "queue": "sales"
+                }
+              ],
+              "attempts": 1
+            }
+          }
+        },
+        {
+          "label": "Exact delivery retry",
+          "request": {
+            "deliveryId": "evt-g",
+            "body": {
+              "type": "ContactCreate",
+              "id": "g",
+              "locationId": "demo-east",
+              "dateUpdated": "2026-12-01T12:00:01.000Z",
+              "dnd": false,
+              "source": "Demo intake"
+            },
+            "model": []
+          },
+          "expected": {
+            "status": 200,
+            "body": {
+              "outcome": "duplicate",
+              "effects": [],
+              "attempts": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+name: Verify
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --test
+      - name: Run CRM workflow contract
+        run: node fault-lab.mjs --suite examples/crm-agent.json --html replay.html --json replay.json
+      - name: Reproduce and verify the duplicate delivery fix
+        shell: bash
+        run: |
+          status=0
+          node examples/reproduce-duplicate.mjs duplicate-bug.html repro.json || status=$?
+          test "$status" -eq 1
+          node fault-lab.mjs --suite repro.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replay-node-${{ matrix.node }}
+          path: |
+            replay.html
+            replay.json
+            duplicate-bug.html
+            repro.json
+          if-no-files-found: error
