@@ -32,6 +32,7 @@ jobs:
           node examples/compare-staging.mjs comparison.html comparison.json first-regression.json || status=$?
           test "$status" -eq 1
           node fault-lab.mjs --suite first-regression.json
+          node fault-lab.mjs --suite examples/crm-agent.json --rerun-failed comparison.json --baseline-report comparison.json --html repaired.html
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -44,4 +45,5 @@ jobs:
             comparison.html
             comparison.json
             first-regression.json
+            repaired.html
           if-no-files-found: error

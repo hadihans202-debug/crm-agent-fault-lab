@@ -2,26 +2,20 @@
 
 A release check for AI workflows triggered by CRM webhooks. Replay the same delivery sequence against the current and proposed workflow. Find out which HTTP statuses, model attempts, routing decisions, and CRM writes changed before updating the trigger.
 
-![Screenshot of the sample report](preview.png)
-
-[Baseline comparison](comparison.html) · [Replay report](demo.html) · [Duplicate bug report](duplicate-bug.html) · [CRM agent scenarios](examples/crm-agent.json)
-
-## The bug it demonstrates
-
-An automation may return 200 on both the original webhook and a retry while assigning a queue twice. CRM Agent Fault Lab checks the effects of each individual delivery. The sample suite also verifies that an older contact update cannot undo a newer opt-out, a hallucinated destination goes to review, and a model outage can exhaust its retry budget.
-
-The default suite has **12 scenarios and 18 webhook deliveries**. It runs locally with synthetic inputs and scripted model replies.
-
 ## Quick start
 
-Requires Node.js 22+. The runner has zero dependencies.
+From the repository root, run these commands with Node.js 22 or newer. The local demo needs no dependencies or credentials.
 
 ```sh
 node --test
 node fault-lab.mjs --suite examples/crm-agent.json --html replay.html --json replay.json
 ```
 
-To exercise the HTTP integration, run these in separate terminals:
+Expect **12/12 scenarios passed**. Open `replay.html` locally and expand a scenario to inspect its expected and actual results.
+
+### Try the HTTP adapter
+
+Start the fixture server in one terminal and run the second command in another.
 
 ```sh
 node fault-lab.mjs --serve
@@ -34,6 +28,16 @@ node fault-lab.mjs --suite examples/crm-agent.json --url http://127.0.0.1:3737/w
 The runner exits **0** when all scenarios pass, **1** for a failed or unreachable workflow, and **2** for invalid input or configuration.
 
 To see a specific failure, run `node examples/reproduce-duplicate.mjs duplicate-bug.html`. The seeded bug returns the expected HTTP status but emits an extra `assign_queue` effect. The script exits 1 and writes the exact difference to the HTML report.
+
+![Screenshot of the sample report](preview.png)
+
+[Baseline comparison](comparison.html) · [Replay report](demo.html) · [Duplicate bug report](duplicate-bug.html) · [CRM agent scenarios](examples/crm-agent.json)
+
+## The bug it demonstrates
+
+An automation may return 200 on both the original webhook and a retry while assigning a queue twice. CRM Agent Fault Lab checks the effects of each individual delivery. The sample suite also verifies that an older contact update cannot undo a newer opt-out, a hallucinated destination goes to review, and a model outage can exhaust its retry budget.
+
+The default suite has **12 scenarios and 18 webhook deliveries**. It runs locally with synthetic inputs and scripted model replies.
 
 ## Compare a staging release
 
@@ -57,6 +61,19 @@ node examples/compare-staging.mjs comparison.html comparison.json first-regressi
 ```
 
 The candidate fixes low-confidence routing to a live queue. It also returns the right HTTP status while accidentally assigning a queue twice on redelivery. The example exits 1 and keeps both findings in the report. The reproduction contains the initial assignment and exact retry, so the target reaches the failing state on a fresh run.
+
+## Rerun every failed scenario
+
+Use the `comparison.json` from the local comparison above to check the repair against the built-in workflow.
+
+```sh
+node fault-lab.mjs --suite examples/crm-agent.json --rerun-failed comparison.json --list
+node fault-lab.mjs --suite examples/crm-agent.json --rerun-failed comparison.json --baseline-report comparison.json --html repaired.html
+```
+
+The preview lists only `redelivery`. The rerun executes all three deliveries and reports `FIXED redelivery / delivery 2 / effects` and **1/1 scenarios passed**. For staging, add the same `--url` and optional `--token-env` used for the candidate.
+
+`--rerun-failed` accepts a full or filtered Fault Lab JSON report. It selects all previously failed scenarios, including transport failures, and replays the complete original fixtures in suite order. With `--baseline-report` you also see which fields recovered. Use `--case` separately. An all-passing report, inconsistent evidence or a changed recorded fixture exits 2 before replay. Run the full suite before release to cover scenarios outside this selection.
 
 ## Triage a failing scenario
 

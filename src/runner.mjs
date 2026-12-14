@@ -45,7 +45,7 @@ export function firstFailureRepro(suite, result) {
   return { scenarios: [{ ...scenario, steps: scenario.steps.slice(0, firstFailure + 1) }] };
 }
 
-function fingerprint(scenario) {
+export function fingerprint(scenario) {
   const canonical = JSON.stringify(scenario, (_key, value) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
     return Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]));

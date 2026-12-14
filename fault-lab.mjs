@@ -4,14 +4,14 @@ import { once } from 'node:events';
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { replay, httpTarget, firstFailureRepro, selectScenarios } from './src/runner.mjs';
-import { compareReplayReports } from './src/compare.mjs';
+import { compareReplayReports, failedScenarios } from './src/compare.mjs';
 import { createFixtureServer } from './src/server.mjs';
 import { createWorkflow, scriptedModel } from './src/workflow.mjs';
 import { renderReport } from './src/report.mjs';
 
 const help = `Usage: node fault-lab.mjs --suite FILE [--url URL] [--baseline-url URL | --baseline-report FILE]
   [--token-env VARIABLE] [--baseline-token-env VARIABLE] [--timeout MS]
-  [--case ID | --list] [--json FILE] [--html FILE] [--repro FILE]
+  [--case ID | --rerun-failed REPORT] [--list] [--json FILE] [--html FILE] [--repro FILE]
   node fault-lab.mjs --serve [--port PORT]`;
 
 const readJson = async (file) => JSON.parse(await readFile(file, 'utf8'));
@@ -38,7 +38,7 @@ try {
     'baseline-url': { type: 'string' }, 'baseline-report': { type: 'string' },
     'token-env': { type: 'string' }, 'baseline-token-env': { type: 'string' },
     json: { type: 'string' }, html: { type: 'string' }, repro: { type: 'string' },
-    case: { type: 'string' }, list: { type: 'boolean' },
+    case: { type: 'string' }, 'rerun-failed': { type: 'string' }, list: { type: 'boolean' },
   } });
   if (values.help) {
     console.log(help);
@@ -53,7 +53,10 @@ try {
     if (!values.suite) throw new Error(help);
     const timeout = Number(values.timeout ?? 3000);
     if (!Number.isInteger(timeout) || timeout < 1 || timeout > 300000) throw new Error('Invalid timeout');
-    const suite = await readJson(values.suite);
+    const previous = values['rerun-failed'];
+    if (previous !== undefined && values.case !== undefined) throw new Error('Use either --case or --rerun-failed');
+    const fixtures = await readJson(values.suite);
+    const suite = previous === undefined ? fixtures : failedScenarios(fixtures, await readJson(previous));
     if (values.list) {
       for (const scenario of selectScenarios(suite, values.case)) console.log(scenario.id + '  ' + scenario.title);
     } else {

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { compareReplayReports } from '../src/compare.mjs';
+import { compareReplayReports, failedScenarios } from '../src/compare.mjs';
 import { firstFailureRepro, httpTarget, replay } from '../src/runner.mjs';
 import { renderReport } from '../src/report.mjs';
 import { createWorkflow, scriptedModel } from '../src/workflow.mjs';
@@ -135,6 +135,40 @@ test('CLI compares live HTTP endpoints and reruns a selected case against the sa
   const repaired = await runCli('../fault-lab.mjs', '--suite', suitePath, '--case', 'redelivery', '--baseline-report', saved);
   assert.equal(repaired.code, 0, repaired.output);
   assert.match(repaired.output, /FIXED redelivery \/ delivery 2 \/ effects/);
+  const args = ['../fault-lab.mjs', '--suite', suitePath, '--rerun-failed', saved];
+  const list = await runCli(...args, '--list');
+  assert.equal(list.code, 0);
+  assert.match(list.output.trim(), /^redelivery  .+$/);
+  const retry = await runCli(...args, '--baseline-report', saved);
+  assert.equal(retry.code, 0);
+  assert.match(retry.output, /FIXED redelivery \/ delivery 2 \/ effects/);
+  assert.match(retry.output, /1\/1 scenarios passed/);
+  assert.equal((await runCli(...args, '--case', 'redelivery')).code, 2);
+});
+
+test('reruns all failed contracts including transport failures in fixture order', async () => {
+  const report = await replay(suite, changeResponse((result, id, step) => {
+    if (id === 'low-confidence') throw new Error('timeout');
+    if (id === 'redelivery' && step === 1) result.status = 500;
+    return result;
+  }));
+  report.results.reverse();
+  const selected = failedScenarios(suite, JSON.parse(JSON.stringify(report)));
+  assert.deepEqual(selected.scenarios.map(({ id }) => id), ['low-confidence', 'redelivery']);
+  assert.equal(selected.scenarios[1].steps.length, 3);
+  assert.equal((await replay(selected, reference)).passed, 2);
+});
+
+test('rejects stale, inconsistent or empty rerun selections', async () => {
+  const report = await replay(suite, reference, redelivery);
+  assert.throws(() => failedScenarios(suite, report), /No failed/);
+  const changed = structuredClone(suite);
+  changed.scenarios.find(({ id }) => id === 'redelivery').steps.reverse();
+  assert.throws(() => failedScenarios(changed, report), /changed fixture/);
+  report.results[0].pass = false;
+  assert.throws(() => failedScenarios(suite, report), /Inconsistent scenario/);
+  report.results[0].steps[0].checks[0].pass = false;
+  assert.throws(() => failedScenarios(suite, report), /Invalid replay evidence/);
 });
 
 test('sends an explicit bearer token to loopback and refuses cleartext remote auth', async (context) => {

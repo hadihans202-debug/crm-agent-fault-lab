@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { fingerprint, validateSuite } from './runner.mjs';
 
 const fields = ['status', 'outcome', 'attempts', 'effects'];
 
@@ -25,6 +26,39 @@ function validateStep(step, id) {
       (step.error !== undefined && (typeof step.error !== 'string' || !step.error.trim()))) {
     throw new Error('Invalid replay evidence for ' + id);
   }
+}
+
+// Select whole fixtures so retries see the original state and later deliveries
+// can expose follow-on failures. Never replay request data from a report.
+export function failedScenarios(suite, report) {
+  validateSuite(suite);
+  const recorded = indexReport(report, 'Previous run');
+  const fixtures = new Map(suite.scenarios.map((scenario) => [scenario.id, scenario]));
+  const failed = new Set();
+  for (const [id, result] of recorded) {
+    const fixture = fixtures.get(id);
+    if (!fixture || fingerprint(fixture) !== result.fingerprint || fixture.steps.length !== result.steps.length) {
+      throw new Error('Missing or changed fixture for ' + id + '. Replay the suite to refresh the report.');
+    }
+    for (const [index, step] of result.steps.entries()) {
+      const location = id + ', delivery ' + (index + 1);
+      validateStep(step, location);
+      const { label, expected } = fixture.steps[index];
+      if (label !== step.label || step.checks.some((check) => !isDeepStrictEqual(check.expected,
+        check.field === 'status' ? expected.status : expected.body[check.field]))) {
+        throw new Error('Contract mismatch for ' + location);
+      }
+      const pass = !step.error && step.checks.every((check) => check.pass);
+      if (pass !== step.pass) throw new Error('Inconsistent delivery verdict for ' + location);
+      if (!pass) failed.add(id);
+    }
+    if (result.pass !== !failed.has(id)) throw new Error('Inconsistent scenario verdict for ' + id);
+  }
+  if (report.passed !== recorded.size - failed.size || report.pass !== (failed.size === 0)) {
+    throw new Error('Inconsistent previous run totals');
+  }
+  if (!failed.size) throw new Error('No failed scenarios in the previous run');
+  return { scenarios: suite.scenarios.filter(({ id }) => failed.has(id)) };
 }
 
 export function compareReplayReports(baseline, candidate) {
