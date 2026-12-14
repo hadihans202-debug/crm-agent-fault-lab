@@ -3,7 +3,7 @@ import { createWorkflow, scriptedModel } from './workflow.mjs';
 
 const maxBody = 64 * 1024;
 
-export function createFixtureServer() {
+export function createFixtureServer({ transform = (result) => result } = {}) {
   const scenarios = new Map();
   return createServer(async (request, response) => {
     const reply = (status, value) => {
@@ -44,7 +44,8 @@ export function createFixtureServer() {
     }
     try {
       const result = await scenarios.get(input.scenario)(input);
-      return reply(result.status, result.body);
+      const observed = await transform(result, input);
+      return reply(observed.status, observed.body);
     } catch {
       return reply(500, { error: 'Workflow execution failed' });
     }

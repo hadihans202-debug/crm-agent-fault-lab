@@ -25,6 +25,13 @@ jobs:
           node examples/reproduce-duplicate.mjs duplicate-bug.html repro.json || status=$?
           test "$status" -eq 1
           node fault-lab.mjs --suite repro.json
+      - name: Compare staged releases over loopback HTTP
+        shell: bash
+        run: |
+          status=0
+          node examples/compare-staging.mjs comparison.html comparison.json first-regression.json || status=$?
+          test "$status" -eq 1
+          node fault-lab.mjs --suite first-regression.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -34,4 +41,7 @@ jobs:
             replay.json
             duplicate-bug.html
             repro.json
+            comparison.html
+            comparison.json
+            first-regression.json
           if-no-files-found: error

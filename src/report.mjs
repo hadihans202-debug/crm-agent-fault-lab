@@ -3,6 +3,26 @@ const escape = (value) => String(value).replace(/[&<>"']/g, (character) =>
 const show = (value) => escape(value === undefined ? 'Missing' : JSON.stringify(value));
 const trace = (step) => step.checks.find((check) => check.field === 'outcome')?.actual ?? 'unavailable';
 
+function renderComparison(comparison) {
+  const captions = {
+    regressed: 'New failures', fixed: 'Fixed', persistent: 'Still failing',
+    changed: 'Failed differently', unverified: 'Baseline unavailable',
+  };
+  const changedScenarios = comparison.scenarios.filter(({ changes }) => changes.length);
+  return `<section class="comparison" aria-labelledby="comparison-title">
+<h2 id="comparison-title">Baseline comparison</h2>
+<p>Counts are contract fields. One delivery can fail multiple fields.</p>
+<ul class="totals">${Object.entries(captions).map(([kind, caption]) =>
+    `<li><span class="status">${caption}</span><strong>${comparison.counts[kind]}</strong></li>`).join('')}</ul>
+${changedScenarios.length ? changedScenarios.map((scenario) => `<details ${scenario.changes.some(({ kind }) => kind === 'regressed') ? 'open' : ''}>
+<summary>${escape(scenario.title)}</summary>
+<ol>${scenario.changes.map((change) => `<li><h3>${escape(change.label)} · ${escape(change.field)}</h3>
+<p class="status ${change.kind === 'fixed' ? 'good' : 'bad'}">Delivery ${change.step} · ${captions[change.kind]}</p>
+<dl class="evidence"><div><dt>Expected</dt><dd>${show(change.expected)}</dd></div><div><dt>Baseline</dt><dd>${show(change.baseline)}</dd></div><div><dt>Candidate</dt><dd>${show(change.candidate)}</dd></div></dl>
+</li>`).join('')}</ol></details>`).join('') : '<p>Both workflows matched the contract for every replayed delivery.</p>'}
+</section>`;
+}
+
 export function renderReport(report) {
   const steps = report.results.flatMap((scenario) => scenario.steps);
   const retried = steps.filter((step) => step.checks.some((check) => check.field === 'attempts' && check.actual > 1)).length;
@@ -28,12 +48,16 @@ details{border:1px solid var(--line);background:var(--card);margin:8px 0}
 summary{padding:13px 14px;cursor:pointer;font-weight:740}summary span{float:right}
 ol{margin:0;padding:0 14px 4px 38px}li{border-top:1px solid var(--line);padding:10px 0 13px}h3{font-size:15px}
 dt{font-weight:700}dd{margin:0 0 8px;color:var(--muted);overflow-wrap:anywhere;font-size:14px}
-@media(max-width:640px){main{padding:22px 14px}.stats{grid-template-columns:repeat(2,1fr)}.stat{padding:12px 8px}.stat:nth-child(2){border-right:0}.stat:nth-child(n+3){border-top:1px solid var(--line)}header .kicker{display:none}}
+.comparison{margin:32px 0}.comparison>p{color:var(--muted)}
+.totals{display:flex;flex-wrap:wrap;list-style:none;padding:0;gap:8px}.totals li{border:1px solid var(--line);background:var(--card);padding:6px 10px}.totals strong{margin-left:8px}
+.evidence{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.evidence dd{margin-bottom:0}
+@media(max-width:640px){main{padding:22px 14px}.stats{grid-template-columns:repeat(2,1fr)}.stat{padding:12px 8px}.stat:nth-child(2){border-right:0}.stat:nth-child(n+3){border-top:1px solid var(--line)}header .kicker{display:none}.evidence{grid-template-columns:1fr;gap:6px}}
 </style>
 <main>
 <header><div><span class="mark" aria-hidden="true">CF</span>CRM Agent Fault Lab</div><span class="kicker">AI workflow testing</span></header>
 <section class="hero"><h1>Workflow replay</h1><p>Model failures and webhook delivery quirks, checked against the actions a workflow emits.</p></section>
 <div class="stats"><div class="stat"><span class="kicker">Verdict</span><b class="${report.pass ? 'good' : 'bad'}">${report.pass ? 'Pass' : 'Fail'}</b></div><div class="stat"><span class="kicker">Scenarios passed</span><b>${report.passed}/${report.results.length}</b></div><div class="stat"><span class="kicker">Deliveries</span><b>${steps.length}</b></div><div class="stat"><span class="kicker">Retried</span><b>${retried}</b></div></div>
+${report.comparison ? renderComparison(report.comparison) : ''}
 <div class="bar"><h2>Scenario results</h2><button id="failures" aria-pressed="false">Show failures</button></div>
 <p id="count" role="status"></p>
 ${report.results.map((scenario) => `<details data-pass="${scenario.pass}" ${scenario.pass ? '' : 'open'}>

@@ -1,10 +1,10 @@
 # CRM Agent Fault Lab
 
-A regression harness for AI workflows triggered by CRM webhooks. Replay a sequence with scripted model failures, then assert the HTTP result, business outcome, model attempt count, and exact actions emitted.
+A release check for AI workflows triggered by CRM webhooks. Replay the same delivery sequence against the current and proposed workflow. Find out which HTTP statuses, model attempts, routing decisions, and CRM writes changed before updating the trigger.
 
 ![Screenshot of the sample report](preview.png)
 
-[Replay report](demo.html) · [Duplicate bug report](duplicate-bug.html) · [CRM agent scenarios](examples/crm-agent.json)
+[Baseline comparison](comparison.html) · [Replay report](demo.html) · [Duplicate bug report](duplicate-bug.html) · [CRM agent scenarios](examples/crm-agent.json)
 
 ## The bug it demonstrates
 
@@ -35,6 +35,29 @@ The runner exits **0** when all scenarios pass, **1** for a failed or unreachabl
 
 To see a specific failure, run `node examples/reproduce-duplicate.mjs duplicate-bug.html`. The seeded bug returns the expected HTTP status but emits an extra `assign_queue` effect. The script exits 1 and writes the exact difference to the HTML report.
 
+## Compare a staging release
+
+Use a staging copy of each workflow with a separate fixture sink for actions that would normally update a CRM or message a customer.
+
+```sh
+node fault-lab.mjs --suite examples/crm-agent.json \
+  --baseline-url "$CURRENT_WEBHOOK" --baseline-token-env CURRENT_QA_TOKEN \
+  --url "$PROPOSED_WEBHOOK" --token-env PROPOSED_QA_TOKEN \
+  --html comparison.html --json comparison.json --repro first-regression.json
+```
+
+`--baseline-url` runs first. Each target gets an independent scenario namespace, and deliveries within a scenario stay in order. The bearer flags are optional and accept environment variable names. Remote bearer credentials require HTTPS. For a version that’s offline, generate a JSON run while it’s available, then pass `--baseline-report baseline.json` instead of `--baseline-url`. The report contains a fixture digest for each scenario. A changed payload, delivery order, model script, or expected value requires a refreshed baseline. You can filter the candidate with `--case ID` while using a full baseline report.
+
+The comparison tracks a new failure at the field level, even when that delivery already failed for another reason. If an old request failed in transit, a new response can confirm recovery but cannot establish whether a failing business assertion is new. The report marks that field as lacking baseline evidence. Any failed candidate contract still exits 1. A baseline mismatch or invalid snapshot exits 2.
+
+Run the same workflow locally with two loopback staging endpoints:
+
+```sh
+node examples/compare-staging.mjs comparison.html comparison.json first-regression.json
+```
+
+The candidate fixes low-confidence routing to a live queue. It also returns the right HTTP status while accidentally assigning a queue twice on redelivery. The example exits 1 and keeps both findings in the report. The reproduction contains the initial assignment and exact retry, so the target reaches the failing state on a fresh run.
+
 ## Triage a failing scenario
 
 ```sh
@@ -44,7 +67,7 @@ node examples/reproduce-duplicate.mjs duplicate-bug.html repro.json
 node fault-lab.mjs --suite repro.json
 ```
 
-On a failed run, `--repro FILE` writes a standalone fixture for the first failing scenario, from the first delivery through the failing delivery. Keeping the setup events preserves the contact state and delivery history the bug depends on. The seeded example writes the same format. Its exported fixture passes against the repaired reference. If your original target was a staging webhook, pass its URL again when rerunning the fixture.
+On a failed run, `--repro FILE` writes a standalone fixture from the first delivery through the failure. A baseline comparison prioritizes the first newly failing field, then falls back to the first candidate failure. Keeping the setup events preserves the contact state and delivery history the bug depends on. The seeded example writes the same format. Its exported fixture passes against the repaired reference. If your original target was a staging webhook, pass its URL again when rerunning the fixture.
 
 The repro contains the original request bodies and model frames from those steps. Review it before attaching a fixture from staging to a public issue.
 
@@ -72,6 +95,4 @@ For n8n, use a dedicated staging Webhook and Respond to Webhook node. Feed the s
 
 The suite tests workflow behavior. The fixture model simulates provider outcomes, so the results measure fallback and validation logic. Use a separate suite against sampled live outputs when measuring model quality.
 
-`test/` runs the fixtures through the in-process and HTTP targets, checks concurrent deliveries, and deliberately introduces a duplicate side effect to verify the harness catches it.
-
-Portfolio project by Abdul Hadi, based on common AI and CRM integration failures and built with synthetic events.
+`test/` runs the fixtures through the in-process and HTTP targets, checks concurrent deliveries, and verifies that a live staging comparison distinguishes a new side effect from a fix. Additional tests cover snapshot compatibility, unavailable baselines, and delivery replay from exported evidence.
